@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>증상 교집합 질병 탐색 프로그램</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+      background: #f4f7fb;
+      color: #1f2937;
+    }
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 18px 60px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #153e75, #2563eb);
+      color: white;
+      border-radius: 22px;
+      padding: 28px;
+      box-shadow: 0 14px 35px rgba(37, 99, 235, .18);
+    }
+    h1 { margin: 0 0 10px; font-size: clamp(26px, 4vw, 40px); }
+    .hero p { margin: 0; line-height: 1.7; opacity: .92; }
+    .notice {
+      margin-top: 14px;
+      font-size: 13px;
+      background: rgba(255,255,255,.14);
+      padding: 10px 12px;
+      border-radius: 10px;
+    }
+    .panel {
+      margin-top: 22px;
+      background: white;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, .08);
+    }
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    input[type="search"] {
+      flex: 1;
+      min-width: 230px;
+      padding: 12px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 12px;
+      font-size: 15px;
+      outline: none;
+    }
+    input[type="search"]:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37,99,235,.12); }
+    button {
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary { background: #2563eb; color: white; }
+    .secondary { background: #e2e8f0; color: #334155; }
+    .symptom-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      gap: 9px;
+      max-height: 390px;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .symptom {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #e2e8f0;
+      border-radius: 11px;
+      padding: 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: .15s;
+      user-select: none;
+    }
+    .symptom:hover { border-color: #93c5fd; background: #eff6ff; }
+    .symptom.checked { border-color: #2563eb; background: #dbeafe; color: #1d4ed8; font-weight: 700; }
+    .selected-box {
+      margin-top: 16px;
+      padding: 14px;
+      background: #f8fafc;
+      border-radius: 12px;
+      min-height: 52px;
+    }
+    .chip {
+      display: inline-block;
+      margin: 4px 5px 4px 0;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #dbeafe;
+      color: #1d4ed8;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .results { display: grid; gap: 13px; margin-top: 16px; }
+    .card {
+      border: 1px solid #e2e8f0;
+      border-radius: 16px;
+      padding: 17px;
+      background: #fff;
+    }
+    .card.top { border: 2px solid #2563eb; background: #f8fbff; }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .disease { font-size: 20px; font-weight: 800; }
+    .score {
+      font-weight: 800;
+      color: #1d4ed8;
+      background: #dbeafe;
+      padding: 7px 10px;
+      border-radius: 999px;
+    }
+    .matched { color: #047857; font-weight: 700; }
+    .missing { color: #b45309; }
+    .muted { color: #64748b; }
+    .empty {
+      text-align: center;
+      padding: 30px 12px;
+      color: #64748b;
+    }
+    @media (max-width: 600px) {
+      .wrap { padding: 18px 12px 40px; }
+      .hero, .panel { border-radius: 15px; padding: 18px; }
+      .symptom-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>증상 교집합 질병 탐색</h1>
+      <p>환자가 느끼는 증상을 여러 개 선택하면, 각 질병의 증상 집합과 교집합을 구해 일치도가 높은 질병부터 보여줍니다.</p>
+      <div class="notice">이 프로그램은 수학·알고리즘 탐구용이며 실제 진단을 대신하지 않습니다. 심한 증상이 있으면 의료기관의 진료가 필요합니다.</div>
+    </section>
+
+    <section class="panel">
+      <h2>1. 증상 선택</h2>
+      <div class="toolbar">
+        <input id="search" type="search" placeholder="증상 검색 예: 기침, 열, 구토" />
+        <button class="secondary" id="clearBtn">전체 해제</button>
+        <button class="primary" id="findBtn">질병 찾기</button>
+      </div>
+      <div id="symptomGrid" class="symptom-grid"></div>
+      <div class="selected-box">
+        <strong>선택한 증상: </strong>
+        <span id="selectedText" class="muted">아직 선택하지 않았습니다.</span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>2. 분석 결과</h2>
+      <div id="summary" class="muted">증상을 두 개 이상 선택한 뒤 ‘질병 찾기’를 누르세요.</div>
+      <div id="results" class="results"></div>
+    </section>
+  </main>
+
+  <script>
+    const diseases = [{"disease": "각막염", "symptoms": ["안구혼탁", "눈의 충혈", "눈물흘림", "눈의 통증", "시력 감소", "눈부심"]}, {"disease": "감염성 홍반", "symptoms": ["두통", "안면홍조", "열", "권태감", "식욕부진"]}, {"disease": "결핵", "symptoms": ["열", "기침", "가래", "객혈", "체중감소"]}, {"disease": "경부 림프절염", "symptoms": ["통증 없는 부종", "압통", "열"]}, {"disease": "광견병", "symptoms": ["혼수", "열", "뇌전증 발작", "뇌염증상", "호흡곤란", "구토", "근육강직", "두통"]}, {"disease": "광우병", "symptoms": ["치매", "정신 지체", "이상행동", "기억장애"]}, {"disease": "구순포진", "symptoms": ["작열감", "물집", "소양감", "피부색 변화"]}, {"disease": "급성 바이러스성 간염", "symptoms": ["황달", "근육통", "감기 증상", "식욕부진", "권태감", "피로감", "구토", "피부소양감", "관절통", "피부 긴장도 저하", "오심", "복부 통증"]}, {"disease": "급성 위장염", "symptoms": ["복부 통증", "열", "구토", "설사", "탈수", "두통", "복부팽만감"]}, {"disease": "노로바이러스 장염", "symptoms": ["오심", "복부 통증", "설사", "근육통", "오한", "권태감", "두통", "열", "구토", "복부 불편감"]}, {"disease": "대상포진", "symptoms": ["두통", "환부 통증", "딱지", "발진"]}, {"disease": "대장균 간염", "symptoms": ["구토", "설사", "두통", "복부 통증"]}, {"disease": "두통", "symptoms": ["압통", "눈이 무거운 느낌", "박동성 통증", "뇌압상승증상"]}, {"disease": "말라리아", "symptoms": ["식욕부진", "열", "오한", "두통"]}, {"disease": "신종 플루", "symptoms": ["설사", "목의 통증", "구토", "오한", "두통", "근육통"]}, {"disease": "에볼라", "symptoms": ["눈의 충혈", "열", "피로감", "흉통", "발진", "점상 출혈", "근육통"]}, {"disease": "원인을 알 수 없는 열", "symptoms": ["열", "구토", "오심", "발진", "오한", "근육통"]}, {"disease": "일본 뇌염", "symptoms": ["감각 이상", "열", "무증상", "두통", "의식 변화", "혼수", "구토", "경련"]}, {"disease": "임파 선염", "symptoms": ["고름", "열감", "열", "환부 부종", "환부 통증", "피부궤양", "발적"]}, {"disease": "조류 인플루엔자", "symptoms": ["근육통", "열", "오한", "기침", "목의 통증"]}, {"disease": "중동 호흡기 증후군(MERS)", "symptoms": ["열", "급성 신부전", "호흡곤란", "기침"]}, {"disease": "폐렴", "symptoms": ["가래", "기침", "감기 증상", "흉통", "호흡곤란"]}, {"disease": "콜레라", "symptoms": ["오심", "열", "탈수", "구토", "설사"]}, {"disease": "코로나", "symptoms": ["가래", "열", "두통", "목의 통증", "근육통", "피로감", "호흡곤란", "기침"]}, {"disease": "장티푸스", "symptoms": ["오한", "변비", "반점", "두통", "설사", "열"]}, {"disease": "폐결핵", "symptoms": ["열", "가래", "객혈", "체중감소", "기침"]}, {"disease": "홍역", "symptoms": ["열", "기침", "림프 부종", "식욕부진", "피부소양감", "콧물", "코플릭 반점"]}, {"disease": "옻중독", "symptoms": ["피부소양감", "오심", "구토", "장액성 분비물", "발진", "물집", "어지러움"]}, {"disease": "탄저병", "symptoms": ["복부 통증", "감기 증상", "물집", "피부소양감", "열"]}, {"disease": "발진열", "symptoms": ["근육통", "권태감", "두통", "열", "기침", "오한"]}, {"disease": "발진티푸스", "symptoms": ["두통", "근육통", "권태감", "오한", "열"]}, {"disease": "백일해", "symptoms": ["구토", "콧물", "결막염", "기침"]}, {"disease": "비브리오 패혈증", "symptoms": ["물집", "기운없음", "오한", "열", "저혈압", "설사", "환부 부종", "반상출혈", "괴사", "복부 통증"]}, {"disease": "수두", "symptoms": ["열", "두통", "발한", "물집", "근육통", "식욕부진", "피부소양감", "발진"]}, {"disease": "사마귀", "symptoms": ["검은 점", "결절", "사마귀 위 털이 많음"]}, {"disease": "성홍열", "symptoms": ["딸기혀", "식욕부진", "편도선 비대", "열", "구토", "발진"]}, {"disease": "수족구", "symptoms": ["발진", "두통", "환부 통증", "열", "물집", "피부소양감"]}];
+    const symptoms = ["가래", "감각 이상", "감기 증상", "객혈", "검은 점", "결막염", "결절", "경련", "고름", "관절통", "괴사", "구토", "권태감", "근육강직", "근육통", "급성 신부전", "기억장애", "기운없음", "기침", "뇌압상승증상", "뇌염증상", "뇌전증 발작", "눈물흘림", "눈부심", "눈의 충혈", "눈의 통증", "눈이 무거운 느낌", "두통", "딱지", "딸기혀", "림프 부종", "목의 통증", "무증상", "물집", "박동성 통증", "반상출혈", "반점", "발적", "발진", "발한", "변비", "복부 불편감", "복부 통증", "복부팽만감", "사마귀 위 털이 많음", "설사", "소양감", "시력 감소", "식욕부진", "안구혼탁", "안면홍조", "압통", "어지러움", "열", "열감", "오심", "오한", "의식 변화", "이상행동", "작열감", "장액성 분비물", "저혈압", "점상 출혈", "정신 지체", "체중감소", "치매", "코플릭 반점", "콧물", "탈수", "통증 없는 부종", "편도선 비대", "피로감", "피부 긴장도 저하", "피부궤양", "피부색 변화", "피부소양감", "호흡곤란", "혼수", "환부 부종", "환부 통증", "황달", "흉통"];
+    const selected = new Set();
+
+    const grid = document.getElementById("symptomGrid");
+    const selectedText = document.getElementById("selectedText");
+    const results = document.getElementById("results");
+    const summary = document.getElementById("summary");
+    const search = document.getElementById("search");
+
+    function renderSymptoms(filter = "") {
+      grid.innerHTML = "";
+      symptoms
+        .filter(s => s.includes(filter.trim()))
+        .forEach(symptom => {
+          const label = document.createElement("label");
+          label.className = "symptom" + (selected.has(symptom) ? " checked" : "");
+          label.innerHTML = `<input type="checkbox" ${selected.has(symptom) ? "checked" : ""}> <span>${symptom}</span>`;
+          label.addEventListener("click", (event) => {
+            event.preventDefault();
+            selected.has(symptom) ? selected.delete(symptom) : selected.add(symptom);
+            renderSymptoms(search.value);
+            renderSelected();
+          });
+          grid.appendChild(label);
+        });
+    }
+
+    function renderSelected() {
+      if (selected.size === 0) {
+        selectedText.className = "muted";
+        selectedText.textContent = "아직 선택하지 않았습니다.";
+        return;
+      }
+      selectedText.className = "";
+      selectedText.innerHTML = [...selected].map(s => `<span class="chip">${s}</span>`).join("");
+    }
+
+    function analyze() {
+      results.innerHTML = "";
+
+      if (selected.size < 2) {
+        summary.textContent = "교집합을 비교하려면 증상을 두 개 이상 선택하세요.";
+        return;
+      }
+
+      const chosen = [...selected];
+      const ranked = diseases.map(item => {
+        const matched = chosen.filter(s => item.symptoms.includes(s));
+        const missing = chosen.filter(s => !item.symptoms.includes(s));
+
+        // 선택 증상 가운데 해당 질병과 일치한 비율
+        const selectedMatchRate = matched.length / chosen.length;
+
+        // 질병 전체 증상 가운데 선택된 증상이 차지하는 비율
+        const diseaseCoverage = matched.length / item.symptoms.length;
+
+        // 두 비율을 함께 반영한 종합 점수
+        const score = selectedMatchRate * 0.75 + diseaseCoverage * 0.25;
+
+        return { ...item, matched, missing, selectedMatchRate, diseaseCoverage, score };
+      })
+      .filter(item => item.matched.length > 0)
+      .sort((a, b) =>
+        b.score - a.score ||
+        b.matched.length - a.matched.length ||
+        a.disease.localeCompare(b.disease, "ko")
+      );
+
+      if (ranked.length === 0) {
+        summary.textContent = "선택한 증상과 겹치는 질병이 자료에 없습니다.";
+        return;
+      }
+
+      const maxMatched = Math.max(...ranked.map(r => r.matched.length));
+      const exact = ranked.filter(r => r.missing.length === 0);
+      summary.innerHTML = exact.length
+        ? `선택한 증상을 모두 포함하는 질병이 <strong>${exact.length}개</strong> 있습니다.`
+        : `완전히 일치하는 질병은 없으며, 최대 <strong>${maxMatched}개 증상</strong>이 겹치는 결과를 보여줍니다.`;
+
+      ranked.slice(0, 10).forEach((item, index) => {
+        const card = document.createElement("article");
+        card.className = "card" + (index === 0 ? " top" : "");
+        card.innerHTML = `
+          <div class="card-head">
+            <div class="disease">${index + 1}위. ${item.disease}</div>
+            <div class="score">일치도 ${Math.round(item.selectedMatchRate * 100)}%</div>
+          </div>
+          <p><strong>교집합 크기:</strong> ${item.matched.length}개 / 선택한 증상 ${chosen.length}개</p>
+          <p class="matched"><strong>겹치는 증상:</strong> ${item.matched.join(", ")}</p>
+          <p class="missing"><strong>겹치지 않는 선택 증상:</strong> ${item.missing.length ? item.missing.join(", ") : "없음"}</p>
+          <p class="muted"><strong>자료에 기록된 전체 증상:</strong> ${item.symptoms.join(", ")}</p>
+        `;
+        results.appendChild(card);
+      });
+    }
+
+    search.addEventListener("input", () => renderSymptoms(search.value));
+    document.getElementById("clearBtn").addEventListener("click", () => {
+      selected.clear();
+      renderSymptoms(search.value);
+      renderSelected();
+      results.innerHTML = "";
+      summary.textContent = "증상을 두 개 이상 선택한 뒤 ‘질병 찾기’를 누르세요.";
+    });
+    document.getElementById("findBtn").addEventListener("click", analyze);
+
+    renderSymptoms();
+    renderSelected();
+  </script>
+</body>
+</html>
